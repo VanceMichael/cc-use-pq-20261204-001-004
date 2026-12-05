@@ -27,6 +27,7 @@ npm run acceptance
 - `check` 确认当前场次的人员、舞台、观众区及设备。`attest` 由内容负责人和操作员分别按冻结的节目版本与素材包留证，必要时可 `withdraw`。条件齐后使用 `start`。
 - 操作员按各提示的前置和时点用 `cue` 处理。故障通过 `trouble` 和 `repair` 记录。关键提示未执行且对应设备发生故障时会暂停。修复记录后还要复验设备，才可以 `resume`。负责人可用 `hold` 主动暂停。
 - `end` 区分正常办结和提前终止，进入清场。实际退场全部登记且达到清场最短时长后，可 `clear`。后续设备仍有实际拆装缓冲。场次交接通过 `handoff` 及另一班组的 `receive` 决定接收凭据。
+- 两台舞台共用的流动设备可提前移交：交出方把要求用该机的提示全部办结后，用 `release` 交出（`id,device,to`）。按核定安排仍有未办提示时拒绝。接收场次的操作员用 `deliver` 签收、再用 `trial` 在本舞台试机；只有签收且试机通过的设备才算具备开演条件，计划开始时刻或交出方的设备检查都不替代。退回用 `return`（`id,reason`），仅在接收方尚未在本场使用且送回仍安全时允许。`/ops/transfer` 按 `id`、`device` 或 `slot` 回查计划与实际交出、签收、试机、使用、退回及途中和接手后的故障。
 - 观察员可用 `ack` 确认自己的公告游标。值守界面可通过 `/ops/overview`、`/ops/forecast`、`/ops/turn`、`/ops/candidate`、`/ops/events` 及 `/ops/receipts` 查询现场和对外进展。
 
 `npm run acceptance` 使用真实 HTTP 和独立临时 SQLite，执行一份含两场的合成日程，沿开场、故障、暂停、修复、清场及服务重开复查记录。相关输入结构可参见 `examples/registry.json` 与 `tests/acceptance.ts`。

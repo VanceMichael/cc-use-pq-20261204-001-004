@@ -6,6 +6,7 @@ import {selectSlot} from '../program/decide.js';
 import {verifySlot} from '../program/capacity.js';
 import {notify,optionalBody} from '../bulletin/feed.js';
 import {deviceIssue,gate,inside,openTurns,pendingCues} from './readiness.js';
+import {activeTransfer,deviceReadyForSlot,markDeviceUsed,transfersFor} from './device-transfer.js';
 
 function publicEvent(s:State,ctx:Context,t:Turn,kind:Parameters<typeof notify>[2]['kind'],body:string) {
   notify(s,ctx,{kind,slot:t.slot.id,title:t.edition.label,body,programme:t.programme});
@@ -19,6 +20,12 @@ export function openAdmission(s:State,ctx:Context,raw:unknown) {
   check(ctx.at>=slot.admission&&ctx.at<slot.starts+1800,'time','当前时刻不能开放本场入场');
   check(!s.turns.some(v=>v.slot.id===slot.id),'opened','场次已开始办理');
   const setup=verifySlot(s,slot);
+  // 接收场次的共享设备必须已签收，并在本舞台试机通过；只凭计划时刻或交出场的检查不够。
+  for (const device of setup.devices) {
+    if (!transfersFor(s,device.id,undefined,slot.id).length) continue;
+    const carried=deviceReadyForSlot(s,slot,device.id);
+    check(carried.ready,'device-trial','接收设备尚未在本舞台完成试机：'+device.id+':'+carried.reason);
+  }
   for (const other of openTurns(s)) {
     const stage=find(s.stages,other.slot.stage,'舞台');
     check(other.slot.stage!==slot.stage,'stage-occupied','上场尚未真实清场');
@@ -26,14 +33,24 @@ export function openAdmission(s:State,ctx:Context,raw:unknown) {
     if (other.status==='admission'&&!other.admissionClosed) {
       check(stage.entrance!==setup.stage.entrance,'entry-occupied','入口仍服务另一场观众');
     }
-    check(!other.slot.equipment.some(e=>setup.devices.some(v=>v.id===e.device)),
-      'device-occupied','设备仍由另一场使用');
+    for (const device of setup.devices) {
+      if (!other.slot.equipment.some(e=>e.device===device.id)) continue;
+      const released=transfersFor(s,device.id,other.id).at(-1);
+      // 已签收的设备已按新安排交给接收场次，另一场不再占用；未签收仍算旧场占用
+      check(released!==undefined&&released.state==='delivered',
+        'device-occupied','设备仍由另一场使用');
+    }
   }
   for (const previous of s.turns) {
     if (previous.status!=='closed') continue;
     for (const device of setup.devices) {
       if (!previous.slot.equipment.some(x=>x.device===device.id)) continue;
-      check(ctx.at>=previous.changedAt+device.removeSeconds+device.setupSeconds,
+      const moving=activeTransfer(s,device.id,previous.id,slot.id);
+      if (moving) {
+        check(ctx.at>=moving.readyAt,'device-reset','移交设备尚未完成拆线、搬运和布置：'+device.id);
+        continue;
+      }
+      else check(ctx.at>=previous.changedAt+device.removeSeconds+device.setupSeconds,
         'device-reset','上场实际释放后仍需设备撤换与布置：'+device.id);
     }
   }
@@ -103,6 +120,7 @@ export function dispatch(s:State,ctx:Context,t:Turn,raw:unknown) {
   const row={cue:cue.id,action,at:ctx.at,operator:ctx.actor.id,note:reason,device};
   t.execution.push(row);
   t.changedAt=ctx.at;
+  if (action==='run') markDeviceUsed(s,ctx,t,device);
   note(ctx,'cue',t.id,row);
   return row;
 }

@@ -1,6 +1,6 @@
 
 import {check,choice,count,distinct,flag,key,keys,list,shape,string} from './input.js';
-import type {Cue,CueKind,Device,Edition,Stage,State,Worker} from './model.js';
+import type {Cue,CueKind,Device,Edition,Slot,Stage,State,Worker} from './model.js';
 
 export const kinds:readonly CueKind[]=['lighting','sound','projection','movement','narration'];
 const stages=['platform','floor','street'] as const;
@@ -79,7 +79,7 @@ export function edition(raw:unknown):Edition {
   };
 }
 
-export function readRegistry(raw:unknown):Pick<State,'workers'|'stages'|'devices'|'editions'> {
+export function readRegistry(raw:unknown):Pick<State,'workers'|'stages'|'devices'|'editions'> & {transfers:[]} {
   const d=shape(raw,['workers','stages','devices','editions']);
   const workers=distinct(list(d.workers,'工作人员',1,200,worker),v=>v.id,'工作人员');
   const platforms=distinct(list(d.stages,'舞台',1,25,stage),v=>v.id,'舞台');
@@ -90,10 +90,10 @@ export function readRegistry(raw:unknown):Pick<State,'workers'|'stages'|'devices
   for (const role of ['planner','manager','desk','operator'] as const) {
     check(workers.some(w=>w.role===role),'crew','缺少值守职务：'+role,400);
   }
-  return {workers,stages:platforms,devices:equipment,editions:entries};
+  return {workers,stages:platforms,devices:equipment,editions:entries,transfers:[]};
 }
 
-export function programmeEdition(s:State,production:string,version:number):Edition {
+export function programmeEdition(s:Pick<State,'editions'>,production:string,version:number):Edition {
   const current=s.editions.find(v=>v.production===production&&v.version===version);
   check(current,'edition','找不到指定节目版本',404);
   return current;

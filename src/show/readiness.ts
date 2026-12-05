@@ -3,6 +3,7 @@ import {check,find,key,shape,string} from '../domain/input.js';
 import {note,type Context,type State,type Trouble,type Turn} from '../domain/model.js';
 import {clearanceForPack} from './pack.js';
 import {notify} from '../bulletin/feed.js';
+import {deviceReadyForSlot,latestTransfer} from './device-transfer.js';
 
 export function openTurns(s:State) {
   return s.turns.filter(t=>t.status!=='closed'&&t.status!=='cancelled');
@@ -39,7 +40,13 @@ export function gate(s:State,t:Turn) {
   if (!crew.some(id=>s.workers.find(v=>v.id===id)?.role==='operator')) lacking.push('operator');
   if (!crew.some(id=>s.workers.find(v=>v.id===id)?.role==='desk')) lacking.push('desk');
   const waiting=new Set(pendingCues(t).filter(c=>c.critical).map(c=>c.id));
-  for (const device of new Set(t.slot.equipment.filter(r=>waiting.has(r.cue)).map(v=>v.device))) {
+  for (const device of new Set(t.slot.equipment.map(v=>v.device))) {
+    if (latestTransfer(s,device,undefined,t.id)) {
+      const carried=deviceReadyForSlot(s,t.slot,device);
+      if (!carried.ready) lacking.push('device:'+device+':'+carried.reason);
+      continue;
+    }
+    if (!t.slot.equipment.some(v=>v.device===device&&waiting.has(v.cue))) continue;
     if (deviceIssue(s,device)) lacking.push('incident:'+device);
     else if (!checkIsCurrent(s,t,'device',device)) lacking.push('device:'+device);
   }
@@ -62,6 +69,7 @@ export function markReady(s:State,ctx:Context,t:Turn,raw:unknown) {
   } else if (kind==='device') {
     check(ctx.actor.role==='operator'&&t.slot.crew.includes(ctx.actor.id),'device-role','仅本场操作人员可确认设备');
     check(t.slot.equipment.some(e=>e.device===keyValue),'device','不属于本场安排的设备');
+    check(!latestTransfer(s,keyValue,undefined,t.id),'device','移交设备按接收后的试机判定，不再走本场初检');
     check(!deviceIssue(s,keyValue),'device','设备仍在故障中');
   } else {
     check(false,'check','确认类型未知',400);

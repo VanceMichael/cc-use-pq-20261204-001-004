@@ -24,6 +24,7 @@ import {reconcile,reconcileStage} from '../show/reconcile.js';
 import {workload} from '../show/workload.js';
 
 import {handoverBoard} from '../show/handover.js';
+import {transferBoard} from '../show/device-transfer.js';
 import {editionImpact} from '../program/edition-impact.js';
 import {outstanding} from '../bulletin/outstanding.js';
 import {nowShowing} from '../bulletin/now.js';
@@ -111,6 +112,15 @@ async function dispatch(config:Inputs,req:IncomingMessage,res:ServerResponse) {
   }
   if (path.pathname==='/ops/handover') {
     send(res,200,handoverBoard(state,key(query(path,['slot']).slot,'场次')));
+    return;
+  }
+  if (path.pathname==='/ops/transfer') {
+    const p=query(path,['id','device','slot']);
+    send(res,200,transferBoard(state,{
+      id:p.id===undefined?undefined:key(p.id,'移交编号'),
+      device:p.device===undefined?undefined:key(p.device,'设备'),
+      slot:p.slot===undefined?undefined:key(p.slot,'场次'),
+    }));
     return;
   }
   if (path.pathname==='/ops/edition-impact') {

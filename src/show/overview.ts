@@ -3,6 +3,7 @@ import {check,find} from '../domain/input.js';
 import {recent,type State,type Turn} from '../domain/model.js';
 import {collisions,reservations,verifySlot} from '../program/capacity.js';
 import {deviceIssue,gate,inside,openTurns,pendingCues} from './readiness.js';
+import {transfersFor} from './device-transfer.js';
 
 function closed(t:Turn) {
   return t.status==='closed'||t.status==='cancelled';
@@ -51,17 +52,22 @@ export function releaseForecast(state:State,slotId:string) {
   const opened=openTurns(state).filter(t=>t.id!==future.id);
   const blockers:{resource:string;run:string;status:string;remainingPeople:number}[]=[];
   const futureResources=new Set(reservations(state,future).map(i=>i.kind+':'+i.resource));
+  // 已按新安排签收的设备不再算旧场占用；仍在运送中的照旧挡住接收场次。
+  const delivered=(run:string,device:string)=>transfersFor(state,device,run,slotId)
+    .some(v=>v.state==='delivered');
   for (const t of opened) {
     const booked=reservations(state,t.slot,t);
     for (const r of booked) {
       const resource=r.kind+':'+r.resource;
       if (!futureResources.has(resource)) continue;
       if (r.kind==='entry'&&(t.status!=='admission'||t.admissionClosed)) continue;
+      if (r.kind==='device'&&delivered(t.id,r.resource)) continue;
       blockers.push({resource,run:t.id,status:t.status,remainingPeople:inside(t)});
     }
   }
   const scenarios=[...opened.flatMap(t=>reservations(state,t.slot,t)),...reservations(state,future)];
-  const clashes=collisions(scenarios).filter(c=>c.first===slotId||c.second===slotId);
+  const clashes=collisions(scenarios).filter(c=>c.first===slotId||c.second===slotId)
+    .filter(c=>!(c.resource.startsWith('device:')&&delivered(c.first,c.resource.slice(7))));
   const service=setup.devices.flatMap(v=>{
     const fault=deviceIssue(state,v.id);
     return fault?[{device:v.id,id:fault.id,observedAt:fault.observedAt}]:[];

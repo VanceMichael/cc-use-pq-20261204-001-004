@@ -2,6 +2,7 @@
 import {check,find,sorted} from '../domain/input.js';
 import type {State,Turn,Trouble} from '../domain/model.js';
 import {inside,pendingCues} from './readiness.js';
+import {postHandoverFaults,transfersFor} from './device-transfer.js';
 
 const inWindow=(a:number,b:number,low:number,high:number)=>Math.max(0,Math.min(b,high)-Math.max(a,low));
 
@@ -39,12 +40,19 @@ export function incidentReport(s:State,id:string,at:number) {
   const programme=s.programmes.at(-1)!;
   const future=programme.slots.filter(v=>v.starts>=at&&v.equipment.some(e=>e.device===item.device)&&
     !s.turns.some(t=>t.id===v.id));
+  // 故障落在哪一段：已交回但未送达，还是接收场次已开始使用之后。
+  const handover=transfersFor(s,device.id).map(transfer=>({
+    transfer:transfer.id,from:transfer.from,to:transfer.to,state:transfer.state,
+    deliveredAt:transfer.deliveredAt,usedAt:transfer.usedAt,trials:transfer.trials.length,
+    faults:postHandoverFaults(s,transfer).filter(v=>v.id===item.id),
+  })).filter(v=>v.faults.length);
   return {
     incident:item,
     device:{id:device.id,name:device.name,stages:device.stages},
     current:item.resolvedAt===null,
     observedDuration:Math.max(0,(item.resolvedAt??at)-item.observedAt),
     affected:turns,
+    handover:handover.length?handover:null,
     possibleNext:future.map(v=>({slot:v.id,stage:v.stage,start:v.starts,capacity:v.capacity})),
   };
 }

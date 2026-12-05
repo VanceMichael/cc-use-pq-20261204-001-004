@@ -9,6 +9,7 @@ import {
 import {clearTrouble,markReady,reportTrouble} from '../show/readiness.js';
 import {attestPack,withdrawPack} from '../show/pack.js';
 import {offerHandover,acceptHandover} from '../show/handover.js';
+import {releaseDevice,receiveDevice,trialDevice,returnDevice} from '../show/device-transfer.js';
 import type {Command} from '../store/store.js';
 
 const targets={
@@ -24,9 +25,11 @@ const targets={
   resume:(s:State,c:Context,t:Turn,p:unknown)=>{shape(p,[]);return resumeShow(s,c,t);},
   end:endShow,
   clear:clearStage,
+  release:(s:State,c:Context,t:Turn,p:unknown)=>releaseDevice(s,c,t,p),
 };
 
-const actions={propose,activate,open:openAdmission,trouble:reportTrouble,repair:clearTrouble,ack:acknowledge};
+const actions={propose,activate,open:openAdmission,trouble:reportTrouble,repair:clearTrouble,ack:acknowledge,
+  deliver:receiveDevice,trial:trialDevice,return:returnDevice};
 
 const grants:Record<keyof typeof targets|keyof typeof actions,readonly WorkerRole[]>={
   propose:['planner'],
@@ -44,6 +47,10 @@ const grants:Record<keyof typeof targets|keyof typeof actions,readonly WorkerRol
   resume:['manager'],
   end:['manager'],
   clear:['manager'],
+  release:['manager','operator'],
+  deliver:['operator','manager'],
+  trial:['operator'],
+  return:['manager'],
   trouble:['manager','operator'],
   repair:['manager'],
   ack:['observer','desk'],

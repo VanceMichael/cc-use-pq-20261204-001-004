@@ -11,8 +11,16 @@ import {Store} from '../src/store/store.js';
 import {apply} from '../src/domain/apply.js';
 import {Rejection} from '../src/domain/input.js';
 
+// 测试名录在示例名录上补一台两场共用的流动字幕机，不改变示例对外资料。
 export function registry() {
-  return JSON.parse(readFileSync(new URL('../../examples/registry.json',import.meta.url),'utf8'));
+  const base=JSON.parse(readFileSync(new URL('../../examples/registry.json',import.meta.url),'utf8'));
+  base.devices.push({id:'caption',name:'流动字幕机',kind:'narration',stages:['hall','side'],
+    setupSeconds:8,removeSeconds:4});
+  for (const edition of base.editions) {
+    edition.cues.push({id:'caption',kind:'narration',title:'字幕第一段',at:60,after:['lamp'],critical:false});
+    edition.cues.push({id:'caption-end',kind:'narration',title:'字幕收束',at:90,after:['caption'],critical:false});
+  }
+  return base;
 }
 
 export function slot(id='first',starts=120,stage='hall',crew=['aud','tech'],version=1) {

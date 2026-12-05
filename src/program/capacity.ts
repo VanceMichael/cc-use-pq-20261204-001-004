@@ -41,7 +41,7 @@ export function readSlot(raw:unknown):Slot {
   };
 }
 
-export function verifySlot(s:State,slot:Slot) {
+export function verifySlot(s:Pick<State,'stages'|'devices'|'workers'|'editions'>,slot:Slot) {
   const stage=find(s.stages,slot.stage,'舞台');
   const programme=programmeEdition(s,slot.production,slot.version);
   check(programme.stageKind===stage.kind,'stage-kind','舞台类型与锁定节目不相容：'+slot.id);
